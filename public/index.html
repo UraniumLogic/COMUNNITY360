@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4efe8">
+    <title>COMMUNITY 360</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <section id="login-screen" class="login-screen">
+      <div class="login-card">
+        <div class="brand brand-login"><span class="brand-mark">c</span><span>COMMUNITY <b>360</b></span></div>
+        <p class="eyebrow">ESPACIO DE ANÁLISIS</p>
+        <h1>Bienvenida de vuelta</h1>
+        <p class="muted">Inicia sesión para consultar la actividad de la comunidad.</p>
+        <form id="login-form" class="login-form">
+          <label for="login-user">Usuario o correo</label>
+          <input id="login-user" name="login" autocomplete="username" required placeholder="lizandro.reyes">
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          <p id="login-error" class="form-error" role="alert"></p>
+          <button class="button button-primary button-wide" type="submit">Entrar al dashboard</button>
+        </form>
+        <p class="login-footnote">Acceso exclusivo para usuarios autorizados.</p>
+      </div>
+      <div class="login-aside" aria-hidden="true">
+        <div class="aside-orbit orbit-one"></div><div class="aside-orbit orbit-two"></div>
+        <div class="aside-copy"><span class="eyebrow">DATOS QUE CONECTAN</span><p>Una mirada más clara a la participación de tu comunidad.</p></div>
+        <span class="aside-caption">Comunidad · actividad · cuidado</span>
+      </div>
+    </section>
+
+    <div id="app-screen" class="app-screen hidden">
+      <aside class="sidebar">
+        <a class="brand" href="#inicio" aria-label="COMMUNITY 360 inicio"><span class="brand-mark">c</span><span>COMMUNITY <b>360</b></span></a>
+        <div class="sidebar-label">ESPACIO DE TRABAJO</div>
+        <nav class="side-nav" aria-label="Navegación principal">
+          <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>Resumen</button>
+          <button class="nav-item" data-view="users"><span class="nav-icon">◎</span>Usuarios</button>
+          <button class="nav-item" data-view="interactions"><span class="nav-icon">✳</span>Interacciones</button>
+          <button class="nav-item" data-view="quality"><span class="nav-icon">⌁</span>Calidad y privacidad</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="privacy-note"><span class="privacy-dot"></span><div><strong>Privacidad activa</strong><small>Ubicación según consentimiento</small></div></div>
+          <button id="logout-button" class="logout-button">Cerrar sesión</button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div><p class="eyebrow">COMMUNITY 360 / <span id="breadcrumb">RESUMEN</span></p><h1 id="page-title">Panorama de comunidad</h1></div>
+          <div class="topbar-right"><span id="live-status" class="live-status"><i></i><span>Conectando</span></span><div class="user-chip"><span class="avatar">L</span><span><strong>Lizandro Reyes</strong><small>Docente</small></span></div></div>
+        </header>
+
+        <section id="view-overview" class="view-section">
+          <div class="intro-row"><div><p class="section-lead">La actividad, vista con contexto.</p><p class="muted">Indicadores históricos y cambios confirmados en la comunidad.</p></div>
+            <form id="date-filter" class="date-filter"><label>Desde <input type="date" name="from"></label><label>Hasta <input type="date" name="to"></label><button class="button button-soft" type="submit">Aplicar</button><button class="text-button" type="button" id="clear-dates">Limpiar</button></form>
+          </div>
+          <div id="overview-cards" class="metric-grid"></div>
+          <div class="dashboard-grid">
+            <article class="panel panel-span-two"><div class="panel-heading"><div><h2>Participación por tipo</h2><p>Qué formas de interacción utiliza la comunidad</p></div><span class="panel-kicker">INTERACCIONES</span></div><div id="type-chart" class="bar-chart"></div></article>
+            <article class="panel"><div class="panel-heading"><div><h2>Usuarios por estatus</h2><p>Estado reportado en el padrón</p></div><span class="panel-kicker">USUARIOS</span></div><div id="status-chart" class="donut-layout"></div></article>
+            <article class="panel"><div class="panel-heading"><div><h2>Canales principales</h2><p>Plataformas de origen de la actividad</p></div><span class="panel-kicker">CANALES</span></div><div id="channel-chart" class="bar-chart bar-chart-compact"></div></article>
+            <article class="panel"><div class="panel-heading"><div><h2>Temas de conversación</h2><p>Temas más presentes en las interacciones</p></div><span class="panel-kicker">TEMAS</span></div><div id="topic-chart" class="bar-chart bar-chart-compact"></div></article>
+            <article class="panel panel-span-two"><div class="panel-heading"><div><h2>Participación por usuario</h2><p>Perfiles con más interacciones válidas</p></div><span class="panel-kicker">TOP 10</span></div><div id="participants-table" class="table-wrap"></div></article>
+          </div>
+          <p id="updated-at" class="update-note"></p>
+        </section>
+
+        <section id="view-users" class="view-section hidden">
+          <div class="intro-row"><div><p class="section-lead">Perfiles de la comunidad.</p><p class="muted">El padrón conserva las métricas reportadas y el estatus de cada usuario.</p></div>
+            <form id="user-filter" class="filter-row"><input name="search" placeholder="Buscar alias, ID o interés" aria-label="Buscar usuarios"><select name="estatus" aria-label="Filtrar por estatus"><option value="">Todos los estatus</option><option value="activo">Activo</option><option value="en_riesgo">En riesgo</option><option value="inactivo">Inactivo</option></select><button class="button button-soft" type="submit">Buscar</button></form>
+          </div>
+          <article class="panel"><div class="panel-heading"><div><h2>Directorio de usuarios</h2><p id="users-count">Perfiles registrados</p></div></div><div id="users-table" class="table-wrap"></div><div class="pagination"><button id="users-prev" class="button button-soft" type="button">Anterior</button><span id="users-page"></span><button id="users-next" class="button button-soft" type="button">Siguiente</button></div></article>
+        </section>
+
+        <section id="view-interactions" class="view-section hidden">
+          <div class="intro-row"><div><p class="section-lead">Conversaciones e interacciones.</p><p class="muted">Las altas, modificaciones y eliminaciones se realizan desde Postman.</p></div>
+            <form id="interaction-filter" class="filter-row"><input name="search" placeholder="Buscar tema, usuario o canal" aria-label="Buscar interacciones"><select name="tipo" aria-label="Filtrar por tipo"><option value="">Todos los tipos</option><option value="mensaje">Mensaje</option><option value="comentario">Comentario</option><option value="reaccion">Reacción</option><option value="respuesta_encuesta">Respuesta de encuesta</option><option value="rsvp_evento">Confirmación de evento</option></select><button class="button button-soft" type="submit">Filtrar</button></form>
+          </div>
+          <article class="panel"><div class="panel-heading"><div><h2>Actividad reciente</h2><p id="interactions-count">Interacciones válidas</p></div><span class="panel-kicker">SOLO LECTURA</span></div><div id="interactions-table" class="table-wrap"></div></article>
+        </section>
+
+        <section id="view-quality" class="view-section hidden">
+          <div class="intro-row"><div><p class="section-lead">Calidad antes que volumen.</p><p class="muted">Resumen de los archivos y reglas aplicadas para cargar datos confiables.</p></div></div>
+          <div id="quality-cards" class="metric-grid quality-grid"></div>
+          <article class="panel privacy-panel"><div class="panel-heading"><div><h2>Tratamiento de ubicación</h2><p>La ubicación se controla antes de guardarse y no se muestra en este dashboard.</p></div><span class="privacy-badge"><i></i> Consentimiento respetado</span></div><p>Cuando consentimiento_datos = no, se eliminan país, estado, ciudad, latitud, longitud y zona horaria del perfil. También se omiten país, estado y ciudad de sus interacciones. Los registros sin usuario correspondiente se conservan en cuarentena, no se cargan como válidos.</p><div id="privacy-check" class="privacy-check"></div></article>
+          <article class="panel"><div class="panel-heading"><div><h2>Reglas de revisión</h2><p>Aplicadas antes de que la API exponga o guarde la información</p></div></div><ul class="rule-list"><li>Un perfil por id_usuario; el alias también debe ser único.</li><li>Las fechas se normalizan y los valores vacíos permanecen ausentes.</li><li>Sentimiento entre -1 y 1; conteos no negativos y longitud de texto consistente.</li><li>La interacción solo se acepta si su id_usuario existe en el padrón.</li><li>Los campos geográficos no autorizados no se guardan ni se muestran.</li></ul></article>
+        </section>
+        <footer class="app-footer"><span>COMMUNITY 360</span><span>Datos de comunidad, tratados con cuidado.</span></footer>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

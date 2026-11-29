@@ -40,4 +40,3 @@ La semilla se construye desde los Excel fuente. Las interacciones con usuarios a
 El almacenamiento local está detrás de `LocalStore` en `server.js`. Al conectar Azure SQL y DynamoDB, se conserva el contrato REST: perfiles, métricas y consentimiento se consultan en Azure; los elementos de interacción se escriben en DynamoDB después de validar `id_usuario`. Las credenciales cloud deben agregarse solo mediante variables de entorno o identidad administrada, nunca al frontend.
 
 El esquema inicial de Azure SQL está en `scripts/azure_schema.sql`. Este archivo crea `Usuario`, `UsuarioMetricas` y `UsuarioUbicacion`; no carga filas. Ejecuta la carga cloud del ETL únicamente después de configurar también AWS.
-

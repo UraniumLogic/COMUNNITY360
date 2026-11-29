@@ -1,0 +1,5 @@
+.env
+data/seed.json
+data/interactions.local.json
+data/*.tmp
+__pycache__/
