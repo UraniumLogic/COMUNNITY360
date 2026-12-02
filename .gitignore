@@ -2,4 +2,3 @@
 data/interactions.local.json
 data/*.tmp
 __pycache__/
-
