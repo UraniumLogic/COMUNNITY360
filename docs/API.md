@@ -1,6 +1,6 @@
 # API de COMMUNITY 360
 
-Base URL local: `http://localhost:3000`. Salvo `/api/health` y `/api/auth/login`, las rutas requieren la cookie de sesión `community360_session`. Inicia sesión desde Postman primero; Postman guardará la cookie para las demás solicitudes.
+Base URL local: `http://localhost:3000`. Salvo `/api/health` y `/api/auth/login`, las rutas requieren la cookie de sesión `community360_session`. Inicia sesión desde Postman primero; Postman guardará la cookie para las demás solicitudes. Los perfiles y métricas se cargan desde Azure SQL cuando están configuradas sus variables; las interacciones se cargan desde Azure Cosmos DB for NoSQL. Si un servicio cloud no está configurado, la aplicación usa los datos locales para desarrollo.
 
 La API expone **11 operaciones método-ruta**. El modelo de datos acordado se conserva: usuarios y sus métricas vienen del padrón; cada interacción tiene un `id_usuario` válido; las interacciones con usuarios inexistentes se excluyen del dashboard. Antes de insertar, actualizar o responder, la API retira los campos geográficos si el usuario no consintió.
 
@@ -8,12 +8,12 @@ La API expone **11 operaciones método-ruta**. El modelo de datos acordado se co
 
 | Método | Ruta | Propósito | Respuestas principales |
 |---|---|---|---|
-| GET | `/api/health` | Revisar que el servicio esté activo. | `200` |
+| GET | `/api/health` | Revisar que el servicio esté activo y ver sus orígenes de persistencia. | `200` |
 | POST | `/api/auth/login` | Validar cuenta docente y abrir sesión. | `200`, `401`, `503` |
 | POST | `/api/auth/logout` | Cerrar la sesión y borrar la cookie. | `200` |
 | GET | `/api/auth/me` | Confirmar la sesión activa. | `200`, `401` |
 | GET | `/api/dashboard/summary` | Consultar usuarios, interacciones y agregados históricos; acepta `from` y `to`. | `200`, `401` |
-| GET | `/api/quality` | Consultar conteos del perfilado y el control local de privacidad. | `200`, `401` |
+| GET | `/api/quality` | Consultar conteos del perfilado y el control de privacidad. | `200`, `401` |
 | GET | `/api/users` | Buscar perfiles con `search`, `estatus`, `limit` y `offset`. | `200`, `401` |
 | GET | `/api/interactions` | Consultar actividad con filtros `search`, `tipo`, `canal`, `tema`, `from`, `to`, `limit` y `offset`. | `200`, `401` |
 | POST | `/api/interactions` | Crear interacción válida. | `201`, `409`, `422`, `401` |
@@ -55,4 +55,5 @@ Ruta: `ws://localhost:3000/ws` con la misma cookie de sesión. Después de una e
 2. Ejecuta PUT sobre el mismo `id_interaccion`, cambia `tipo`, `canal`, `tema` o `sentimiento`, y ajusta los campos relacionados. La respuesta debe ser `200`; captura el cambio y la gráfica actualizada.
 3. Ejecuta DELETE sobre ese mismo ID. La respuesta debe ser `200`; captura cómo desaparece su contribución del dashboard.
 
-Para demostrar REST, captura un GET histórico, su código `200` y la gráfica que consume la respuesta. Los datos locales se leen desde la semilla real generada de los XLSX. La API usa almacenamiento local temporal para CRUD; al integrar cloud, el contrato REST se conservará y el adaptador local se sustituirá por Azure SQL y DynamoDB.
+Para demostrar REST, captura un GET histórico, su código `200` y la gráfica que consume la respuesta. Las consultas de usuarios usan Azure SQL y el CRUD de interacciones usa Azure Cosmos DB cuando los servicios están configurados. En Cosmos DB el elemento guarda `id` e `id_interaccion` con el mismo identificador y la partición predeterminada `/id_interaccion`.
+
