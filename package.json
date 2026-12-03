@@ -4,9 +4,15 @@
   "private": true,
   "description": "Interfaz y API para el miniproyecto COMMUNITY 360",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "seed:azure": "node scripts/seed-azure-sql.js"
+  },
+  "dependencies": {
+    "@azure/cosmos": "4.10.2",
+    "mssql": "12.8.3"
   },
   "engines": {
     "node": ">=22 <25"
   }
 }
+
