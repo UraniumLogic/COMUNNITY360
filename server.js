@@ -5,6 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { URL } = require("node:url");
+const sql = require("mssql");
+const { CosmosClient } = require("@azure/cosmos");
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, "public");
@@ -46,6 +48,11 @@ class LocalStore {
     this.initialQuality = seed.quality;
     this.seedInteractions = new Map(seed.interactions.map((item) => [item.id_interaccion, item]));
     this.interactions = new Map(this.seedInteractions);
+    this.userSource = "local-seed";
+    this.interactionSource = "local-seed";
+    this.sqlPool = null;
+    this.cosmosClient = null;
+    this.cosmosContainer = null;
     if (fs.existsSync(LOCAL_WRITES_PATH)) {
       const changes = JSON.parse(fs.readFileSync(LOCAL_WRITES_PATH, "utf8"));
       for (const id of changes.deleted || []) this.interactions.delete(id);
@@ -56,6 +63,182 @@ class LocalStore {
   getUser(id) { return this.users.get(id) || null; }
   allUsers() { return [...this.users.values()]; }
   allInteractions() { return [...this.interactions.values()]; }
+
+  async connectCosmos() {
+    const names = ["AZURE_COSMOS_ENDPOINT", "AZURE_COSMOS_KEY"];
+    const configured = names.filter((name) => Boolean(process.env[name]));
+    if (configured.length === 0) {
+      console.log("Interacciones desde la semilla local; Azure Cosmos DB no está configurado.");
+      return;
+    }
+    const missing = names.filter((name) => !process.env[name]);
+    if (missing.length) throw new Error(`Faltan variables para Azure Cosmos DB: ${missing.join(", ")}`);
+
+    const databaseName = process.env.AZURE_COSMOS_DATABASE || "community360";
+    const containerName = process.env.AZURE_COSMOS_CONTAINER || "interacciones";
+    const partitionKeyPath = process.env.AZURE_COSMOS_PARTITION_KEY_PATH || "/id_interaccion";
+    const client = new CosmosClient({ endpoint: process.env.AZURE_COSMOS_ENDPOINT, key: process.env.AZURE_COSMOS_KEY });
+    const container = client.database(databaseName).container(containerName);
+    try {
+      const { resources } = await container.items.query({ query: "SELECT * FROM c" }).fetchAll();
+      const interactions = resources.map((document) => {
+        const { _rid, _self, _etag, _attachments, _ts, ...item } = document;
+        if (!item.id_interaccion && item.id) item.id_interaccion = item.id;
+        return item;
+      }).filter((item) => item.id_interaccion);
+      this.interactions = new Map(interactions.map((item) => [item.id_interaccion, item]));
+      this.interactionSource = "azure-cosmos";
+      this.cosmosClient = client;
+      this.cosmosContainer = container;
+      this.cosmosPartitionKeyPath = partitionKeyPath;
+      console.log(`Interacciones cargadas desde Azure Cosmos DB: ${interactions.length} (base=${databaseName}; contenedor=${containerName}; partición=${partitionKeyPath}).`);
+    } catch (error) {
+      await client.dispose().catch(() => {});
+      throw new Error(`No se pudo iniciar con Azure Cosmos DB. Revisa endpoint, clave, firewall, base y contenedor: ${error.message}`);
+    }
+  }
+
+  cosmosDocument(item) {
+    const document = {
+      id: item.id_interaccion,
+      id_interaccion: item.id_interaccion,
+      timestamp_id: item.timestamp_id || `${item.timestamp}#${item.id_interaccion}`,
+      id_usuario: item.id_usuario,
+      timestamp: item.timestamp,
+      canal: item.canal,
+      tipo: item.tipo,
+      texto: item.texto,
+      tema: item.tema,
+      sentimiento: item.sentimiento,
+      idioma: item.idioma,
+      dispositivo: item.dispositivo,
+      longitud_texto: item.longitud_texto,
+      reacciones_recibidas: item.reacciones_recibidas,
+      etiquetas: item.etiquetas,
+    };
+    const user = this.getUser(item.id_usuario);
+    if (user?.consentimiento_datos) {
+      for (const field of ["pais", "estado", "ciudad"]) if (item[field] != null) document[field] = item[field];
+      if (item.ubicacion) document.ubicacion = item.ubicacion;
+    }
+    return document;
+  }
+
+  async createInteraction(item) {
+    if (this.cosmosContainer) {
+      try { await this.cosmosContainer.items.create(this.cosmosDocument(item)); }
+      catch (error) { if (error.code === 409) error.status = 409; throw error; }
+    }
+    this.interactions.set(item.id_interaccion, item);
+    if (!this.cosmosContainer) {
+      try { this.save(); }
+      catch (error) { this.interactions.delete(item.id_interaccion); throw error; }
+    }
+  }
+
+  async replaceInteraction(item) {
+    if (this.cosmosContainer) {
+      const document = this.cosmosDocument(item);
+      await this.cosmosContainer.item(document.id, item.id_interaccion).replace(document);
+    }
+    const old = this.interactions.get(item.id_interaccion);
+    this.interactions.set(item.id_interaccion, item);
+    if (!this.cosmosContainer) {
+      try { this.save(); }
+      catch (error) { this.interactions.set(item.id_interaccion, old); throw error; }
+    }
+  }
+
+  async deleteInteraction(item) {
+    if (this.cosmosContainer) await this.cosmosContainer.item(item.id_interaccion, item.id_interaccion).delete();
+    this.interactions.delete(item.id_interaccion);
+    if (!this.cosmosContainer) {
+      try { this.save(); }
+      catch (error) { this.interactions.set(item.id_interaccion, item); throw error; }
+    }
+  }
+
+  async connectAzureSql() {
+    const names = ["AZURE_SQL_SERVER", "AZURE_SQL_DATABASE", "AZURE_SQL_USER", "AZURE_SQL_PASSWORD"];
+    const configured = names.filter((name) => Boolean(process.env[name]));
+    if (configured.length === 0) {
+      console.log("Usuarios desde la semilla local; Azure SQL no está configurado.");
+      return;
+    }
+    const missing = names.filter((name) => !process.env[name]);
+    if (missing.length) throw new Error(`Faltan variables para Azure SQL: ${missing.join(", ")}`);
+
+    const pool = new sql.ConnectionPool({
+      server: process.env.AZURE_SQL_SERVER,
+      database: process.env.AZURE_SQL_DATABASE,
+      port: Number(process.env.AZURE_SQL_PORT || 1433),
+      user: process.env.AZURE_SQL_USER,
+      password: process.env.AZURE_SQL_PASSWORD,
+      options: { encrypt: true, trustServerCertificate: false, enableArithAbort: true },
+      pool: { max: 5, min: 0, idleTimeoutMillis: 30000 },
+      connectionTimeout: 30000,
+      requestTimeout: 30000,
+    });
+
+    try {
+      await pool.connect();
+      const result = await pool.request().query(`
+        SELECT u.id_usuario, u.alias, u.fecha_ingreso, u.rango_edad, u.especie_fursona,
+               u.interes_principal, u.plataforma_principal, u.es_artista, u.estatus,
+               u.consentimiento_datos, m.mensajes_30d, m.reacciones_30d,
+               m.eventos_asistidos, m.comisiones_compradas, m.sentimiento_promedio,
+               m.ultima_actividad, l.pais, l.estado, l.ciudad, l.latitud, l.longitud,
+               l.zona_horaria
+        FROM dbo.Usuario AS u
+        LEFT JOIN dbo.UsuarioMetricas AS m ON m.id_usuario = u.id_usuario
+        LEFT JOIN dbo.UsuarioUbicacion AS l ON l.id_usuario = u.id_usuario
+        ORDER BY u.id_usuario;
+      `);
+      if (result.recordset.length === 0) {
+        throw new Error("Azure SQL conectó, pero dbo.Usuario está vacío. Ejecuta node scripts/seed-azure-sql.js después de crear las tablas.");
+      }
+
+      const dateOnly = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : value;
+      const users = result.recordset.map((row) => {
+        const user = {
+          id_usuario: row.id_usuario,
+          alias: row.alias,
+          fecha_ingreso: dateOnly(row.fecha_ingreso),
+          rango_edad: row.rango_edad,
+          especie_fursona: row.especie_fursona,
+          interes_principal: row.interes_principal,
+          plataforma_principal: row.plataforma_principal,
+          es_artista: Boolean(row.es_artista),
+          mensajes_30d: Number(row.mensajes_30d || 0),
+          reacciones_30d: Number(row.reacciones_30d || 0),
+          eventos_asistidos: Number(row.eventos_asistidos || 0),
+          comisiones_compradas: Number(row.comisiones_compradas || 0),
+          sentimiento_promedio: row.sentimiento_promedio == null ? null : Number(row.sentimiento_promedio),
+          ultima_actividad: dateOnly(row.ultima_actividad),
+          estatus: row.estatus,
+          consentimiento_datos: Boolean(row.consentimiento_datos),
+        };
+        if (user.consentimiento_datos && [row.pais, row.estado, row.ciudad, row.latitud, row.longitud, row.zona_horaria].some((value) => value != null)) {
+          user.ubicacion = {
+            pais: row.pais,
+            estado: row.estado,
+            ciudad: row.ciudad,
+            latitud: row.latitud == null ? null : Number(row.latitud),
+            longitud: row.longitud == null ? null : Number(row.longitud),
+            zona_horaria: row.zona_horaria,
+          };
+        }
+        return user;
+      });
+      this.users = new Map(users.map((user) => [user.id_usuario, user]));
+      this.userSource = "azure-sql";
+      this.sqlPool = pool;
+      console.log(`Usuarios y métricas cargados desde Azure SQL: ${users.length}.`);
+    } catch (error) {
+      await pool.close().catch(() => {});
+      throw new Error(`No se pudo iniciar con Azure SQL. Revisa credenciales, firewall y las tablas del esquema: ${error.message}`);
+    }
+  }
 
   save() {
     fs.mkdirSync(DATA, { recursive: true });
@@ -83,7 +266,7 @@ class LocalStore {
       ubicaciones_persistidas_sin_consentimiento: profileGeoWithoutConsent + interactionGeoWithoutConsent,
       geografia_perfil_sin_consentimiento: profileGeoWithoutConsent,
       geografia_interaccion_sin_consentimiento: interactionGeoWithoutConsent,
-      almacenamiento: "local-temporal",
+      almacenamiento: `usuarios=${this.userSource}; interacciones=${this.interactionSource}`,
     };
   }
 }
@@ -285,6 +468,9 @@ function validateInteraction(body, existing = null) {
     etiquetas: tags.map((tag) => tag.trim()),
   };
   if (user.consentimiento_datos) {
+    if (merged.ubicacion && typeof merged.ubicacion === "object" && !Array.isArray(merged.ubicacion)) {
+      item.ubicacion = Object.fromEntries(["pais", "estado", "ciudad"].filter((field) => typeof merged.ubicacion[field] === "string" && merged.ubicacion[field].trim()).map((field) => [field, merged.ubicacion[field].trim()]));
+    }
     for (const field of ["pais", "estado", "ciudad"]) {
       const value = stringField(merged[field], field, 100, false);
       if (value !== null) item[field] = value;
@@ -354,7 +540,7 @@ async function handle(req, res) {
     return res.end();
   }
   if (route === "/api/health" && req.method === "GET") {
-    return json(res, 200, { status: "ok", app: "COMMUNITY 360", persistence: "local-temporal" });
+    return json(res, 200, { status: "ok", app: "COMMUNITY 360", user_store: store.userSource, interaction_store: store.interactionSource });
   }
   if (route === "/api/auth/login" && req.method === "POST") {
     const body = await readBody(req);
@@ -423,8 +609,7 @@ async function handle(req, res) {
     const body = await readBody(req);
     const item = validateInteraction(body);
     if (store.interactions.has(item.id_interaccion)) return json(res, 409, { error: "id_interaccion ya existe." });
-    store.interactions.set(item.id_interaccion, item);
-    try { store.save(); } catch (error) { store.interactions.delete(item.id_interaccion); throw error; }
+    await store.createInteraction(item);
     sendSummaryChange("interaction.created", item);
     return json(res, 201, { message: "Interacción creada.", item: toPublicInteraction(item) });
   }
@@ -435,8 +620,7 @@ async function handle(req, res) {
     if (!old) return json(res, 404, { error: "Interacción no encontrada." });
     const body = await readBody(req);
     const item = validateInteraction({ ...body, id_interaccion: id }, old);
-    store.interactions.set(id, item);
-    try { store.save(); } catch (error) { store.interactions.set(id, old); throw error; }
+    await store.replaceInteraction(item);
     sendSummaryChange("interaction.updated", item);
     return json(res, 200, { message: "Interacción actualizada.", item: toPublicInteraction(item) });
   }
@@ -444,8 +628,7 @@ async function handle(req, res) {
     const id = decodeURIComponent(interactionRoute[1]);
     const old = store.interactions.get(id);
     if (!old) return json(res, 404, { error: "Interacción no encontrada." });
-    store.interactions.delete(id);
-    try { store.save(); } catch (error) { store.interactions.set(id, old); throw error; }
+    await store.deleteInteraction(old);
     sendSummaryChange("interaction.deleted", old);
     return json(res, 200, { message: "Interacción eliminada.", id_interaccion: id });
   }
@@ -487,7 +670,17 @@ server.on("upgrade", (req, socket) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-server.listen(port, "0.0.0.0", () => {
-  console.log(`COMMUNITY 360 disponible en http://localhost:${port}`);
-  console.log("Persistencia actual: archivo local temporal; Azure SQL y DynamoDB se integrarán después.");
+async function startServer() {
+  await store.connectAzureSql();
+  await store.connectCosmos();
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`COMMUNITY 360 disponible en http://localhost:${port}`);
+    console.log(`Persistencia: usuarios=${store.userSource}; interacciones=${store.interactionSource}.`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
 });
+
