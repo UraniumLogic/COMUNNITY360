@@ -9,7 +9,28 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: AZURE_SQL_SERVER
+        value: community360-nagive-sql-v2.database.windows.net
+      - key: AZURE_SQL_DATABASE
+        value: community360
+      - key: AZURE_SQL_PORT
+        value: "1433"
+      - key: AZURE_SQL_USER
+        sync: false
+      - key: AZURE_SQL_PASSWORD
+        sync: false
+      - key: AZURE_COSMOS_ENDPOINT
+        value: https://community360-nagive-nosql.documents.azure.com:443/
+      - key: AZURE_COSMOS_KEY
+        sync: false
+      - key: AZURE_COSMOS_DATABASE
+        value: community360
+      - key: AZURE_COSMOS_CONTAINER
+        value: interacciones
+      - key: AZURE_COSMOS_PARTITION_KEY_PATH
+        value: /id_interaccion
       - key: TEACHER_PASSWORD_SALT
         sync: false
       - key: TEACHER_PASSWORD_HASH
         sync: false
+
