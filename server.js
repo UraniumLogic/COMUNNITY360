@@ -80,6 +80,11 @@ class LocalStore {
     const client = new CosmosClient({ endpoint: process.env.AZURE_COSMOS_ENDPOINT, key: process.env.AZURE_COSMOS_KEY });
     const container = client.database(databaseName).container(containerName);
     try {
+      const { resource: containerInfo } = await container.read();
+      const partitionPaths = containerInfo?.partitionKey?.paths || [];
+      if (!partitionPaths.includes(partitionKeyPath)) {
+        throw new Error(`La ruta de partición configurada (${partitionKeyPath}) no coincide con la del contenedor (${partitionPaths.join(", ") || "no disponible"}).`);
+      }
       const { resources } = await container.items.query({ query: "SELECT * FROM c" }).fetchAll();
       const interactions = resources.map((document) => {
         const { _rid, _self, _etag, _attachments, _ts, ...item } = document;
