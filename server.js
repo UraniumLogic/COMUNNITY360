@@ -487,7 +487,7 @@ server.on("upgrade", (req, socket) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-server.listen(port, () => {
+server.listen(port, "0.0.0.0", () => {
   console.log(`COMMUNITY 360 disponible en http://localhost:${port}`);
   console.log("Persistencia actual: archivo local temporal; Azure SQL y DynamoDB se integrarán después.");
 });

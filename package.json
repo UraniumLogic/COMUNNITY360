@@ -1,0 +1,12 @@
+{
+  "name": "community360-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interfaz y API para el miniproyecto COMMUNITY 360",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22 <25"
+  }
+}

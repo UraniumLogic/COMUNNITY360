@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: community360
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TEACHER_PASSWORD_SALT
+        sync: false
+      - key: TEACHER_PASSWORD_HASH
+        sync: false

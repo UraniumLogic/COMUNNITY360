@@ -40,3 +40,9 @@ La semilla se construye desde los Excel fuente. Las interacciones con usuarios a
 El almacenamiento local está detrás de `LocalStore` en `server.js`. Al conectar Azure SQL y DynamoDB, se conserva el contrato REST: perfiles, métricas y consentimiento se consultan en Azure; los elementos de interacción se escriben en DynamoDB después de validar `id_usuario`. Las credenciales cloud deben agregarse solo mediante variables de entorno o identidad administrada, nunca al frontend.
 
 El esquema inicial de Azure SQL está en `scripts/azure_schema.sql`. Este archivo crea `Usuario`, `UsuarioMetricas` y `UsuarioUbicacion`; no carga filas. Ejecuta la carga cloud del ETL únicamente después de configurar también AWS.
+
+## Despliegue en Render
+
+El archivo `render.yaml` configura un Web Service Node en el plan gratuito, con `npm install`, `npm start` y la revisión de salud `/api/health`. En Render, crea un Blueprint y conecta este repositorio con la rama `main`. Al solicitar las variables secretas, genera los valores en tu equipo ejecutando `node scripts/hash-password.js` en una terminal interactiva y pega la sal y el hash en los campos `TEACHER_PASSWORD_SALT` y `TEACHER_PASSWORD_HASH` de Render. No los agregues al repositorio.
+
+La aplicación incluye `data/seed.json`, por lo que puede mostrar el conjunto de demostración desplegada. Render Free usa almacenamiento temporal: las interacciones escritas en `data/interactions.local.json` se reinician cuando el servicio se duerme, reinicia o se vuelve a desplegar. El plan gratuito puede tardar alrededor de un minuto en reactivarse tras estar inactivo. Para conservar cambios de forma duradera, conecta Azure SQL y DynamoDB antes de usarla como sistema persistente.
